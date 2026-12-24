@@ -68,17 +68,17 @@ func (s *GRPCSender) Send(ctx context.Context, target Target) *Response {
 	// lookup on every subsequent Send call.
 	if s.methodDesc == nil {
 		if s.reflectionFailed {
-			return &Response{Error: fmt.Errorf("skipping: previous reflection lookup failed"), Duration: time.Since(start)}
+			return &Response{Error: &PermanentError{Err: fmt.Errorf("skipping: previous reflection lookup failed")}, Duration: time.Since(start)}
 		}
 		serviceSymbol, methodName, err := parseGRPCMethod(target.Method)
 		if err != nil {
 			s.reflectionFailed = true
-			return &Response{Error: err, Duration: time.Since(start)}
+			return &Response{Error: &PermanentError{Err: err}, Duration: time.Since(start)}
 		}
 		md, err := resolveMethodDescriptor(ctx, s.conn, serviceSymbol, methodName)
 		if err != nil {
 			s.reflectionFailed = true
-			return &Response{Error: err, Duration: time.Since(start)}
+			return &Response{Error: &PermanentError{Err: err}, Duration: time.Since(start)}
 		}
 		s.methodDesc = md
 		s.methodPath = "/" + string(md.Parent().FullName()) + "/" + string(md.Name())
@@ -90,7 +90,7 @@ func (s *GRPCSender) Send(ctx context.Context, target Target) *Response {
 	proto.Reset(s.reqMsg)
 	if len(target.Payload) > 0 {
 		if err := protojson.Unmarshal(target.Payload, s.reqMsg); err != nil {
-			return &Response{Error: fmt.Errorf("invalid gRPC payload: %w", err), Duration: time.Since(start)}
+			return &Response{Error: &PermanentError{Err: fmt.Errorf("invalid gRPC payload: %w", err)}, Duration: time.Since(start)}
 		}
 	}
 

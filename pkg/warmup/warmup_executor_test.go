@@ -316,3 +316,38 @@ func parsePort(s string) int {
 	}
 	return port
 }
+
+func TestWarmupExecutor_Execute_GRPC_NoReflection_StopsOnPermanentError(t *testing.T) {
+	logger := ctrl.Log.WithName("test")
+
+	// A server without reflection cannot serve any request: the reflection
+	// failure is permanent, so the loop must stop after the first attempt.
+	addr, stop := startTestGRPCServer(t, false)
+	defer stop()
+
+	parts := strings.Split(addr, ":")
+	config := &Config{
+		RequestCount: 10,
+		Timeout:      30 * time.Second,
+		Protocol:     ProtocolGRPC,
+		GRPCMethod:   "grpc.health.v1.Health/Check",
+		GRPCPayload:  DefaultGRPCPayload,
+		PodIP:        parts[0],
+		Port:         parsePort(parts[1]),
+		PodName:      "test-pod",
+		PodNamespace: "default",
+	}
+
+	executor := NewWarmupExecutor(logger)
+	result := executor.Execute(context.Background(), config)
+
+	if result.Success {
+		t.Errorf("Execute() Success = true, want false")
+	}
+	if result.RequestsCompleted != 0 {
+		t.Errorf("Execute() RequestsCompleted = %d, want 0", result.RequestsCompleted)
+	}
+	if result.RequestsFailed != 1 {
+		t.Errorf("Execute() RequestsFailed = %d, want 1 (loop must stop on the first permanent error)", result.RequestsFailed)
+	}
+}

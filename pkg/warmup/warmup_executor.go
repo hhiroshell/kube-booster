@@ -2,6 +2,7 @@ package warmup
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"slices"
@@ -122,6 +123,16 @@ func (e *WarmupExecutor) Execute(ctx context.Context, config *Config) *Result {
 
 		if resp.Error != nil {
 			failCount++
+			var permanentErr *PermanentError
+			if errors.As(resp.Error, &permanentErr) {
+				// Non-recoverable transport error: retrying the remaining
+				// requests cannot succeed, so stop instead of burning Timeout.
+				e.logger.V(1).Info("warmup stopped on permanent error",
+					"pod", config.PodName,
+					"namespace", config.PodNamespace,
+					"error", resp.Error)
+				break
+			}
 			if warmupCtx.Err() != nil {
 				break
 			}
