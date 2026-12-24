@@ -2,6 +2,7 @@ package warmup
 
 import (
 	"context"
+	"errors"
 	"net"
 	"strings"
 	"testing"
@@ -90,6 +91,10 @@ func TestGRPCSender_Send_ReflectionUnavailable(t *testing.T) {
 	if !strings.Contains(resp.Error.Error(), "server reflection unavailable") {
 		t.Errorf("Send() error = %v, want containing \"server reflection unavailable\"", resp.Error)
 	}
+	var permanent *PermanentError
+	if !errors.As(resp.Error, &permanent) {
+		t.Errorf("Send() error = %T, want *PermanentError for a failed reflection lookup", resp.Error)
+	}
 }
 
 func TestGRPCSender_Send_InvalidMethodFormat(t *testing.T) {
@@ -106,6 +111,10 @@ func TestGRPCSender_Send_InvalidMethodFormat(t *testing.T) {
 	}
 	if !strings.Contains(resp.Error.Error(), "invalid gRPC method") {
 		t.Errorf("Send() error = %v, want containing \"invalid gRPC method\"", resp.Error)
+	}
+	var permanent *PermanentError
+	if !errors.As(resp.Error, &permanent) {
+		t.Errorf("Send() error = %T, want *PermanentError for an invalid method", resp.Error)
 	}
 }
 
